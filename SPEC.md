@@ -92,7 +92,7 @@ Granite d20 showing **20** with a golden glow, on purple felt (variant "Golden c
 - On wide screens the mode selector and settings sheet keep a phone-like width (max 440 px).
 - Friends can "Add to Home screen" to get the dice icon and an app-like window.
 
-## 12. Dice skins (release 2.0, web only)
+## 12. Dice skins (web and mobile)
 Inspired by resin dice: translucent bodies, metal-coloured numbers, things embedded inside.
 
 | Skin | Body | Inside | Numbers |
@@ -109,10 +109,10 @@ Inspired by resin dice: translucent bodies, metal-coloured numbers, things embed
 - Rendered in 3D like granite: translucent skins show the back edges through the body; inclusions sit **inside** the die, evenly spread, and turn with it while it rolls; glitter and gold dust sparkle as the die turns.
 - **One skin for all dice** (d4–d20, both dice in Advantage/Disadvantage).
 - The chosen skin persists between visits. Crit glow (§7) works the same on every skin.
-- Picked in the **Skins** panel (§13).
+- On mobile, open the gear and select **Skins**. Apply immediately and keep the sheet open for comparison. **Dice** returns to the die picker. On web use the **Skins** panel (§13).
 
 ## 13. Web controls (release 2.0)
-Replaces the gear + bottom sheet **on the web**. All 2.0 work is web-only; Android/iOS are untouched until decided otherwise.
+Replaces the gear + bottom sheet **on the web**.
 
 - **Top-right toolbar**, left to right:
   - **Vibration** toggle — only on narrow screens (< 600 px wide) in browsers that can vibrate (Android).
@@ -130,5 +130,10 @@ Replaces the gear + bottom sheet **on the web**. All 2.0 work is web-only; Andro
 - **Tap anywhere to roll:** any tap/click on the table rolls (not only on the die); taps on the toolbar, an open panel and the mode selector do their own thing instead.
 - **Advantage / Disadvantage dice are as big as the single die** whenever both fit side by side (desktop); on narrow screens they shrink just enough to fit.
 
-## 14. Out of scope
-d100, roll history, multiple dice (2d6), modifiers (+5), shake to roll, themes, custom number of faces.
+## 14. Multiple dice on mobile and web
+- Start with one die. Use − and + or tap the notation (for example 5d6) to enter 1–20 dice of the selected type. Keep the quantity when changing types.
+- For two or more dice, replace the mode selector with the sum. Show all faces and the total only after settling. A new count clears the result and resets the mode to Normal.
+- Advantage and Disadvantage remain single-check modes. They compare two dice and never sum them. A group of d20s has individual glows but no collective critical sound.
+
+## 15. Out of scope
+d100, roll history, modifiers (+5), shake to roll, themes, custom number of faces.

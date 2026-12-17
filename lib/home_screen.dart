@@ -9,6 +9,7 @@ import 'dice/roll.dart';
 import 'feedback/roll_feedback.dart';
 import 'settings.dart';
 import 'widgets/die_picker_sheet.dart';
+import 'widgets/dice_count.dart';
 import 'widgets/felt_background.dart';
 import 'widgets/roll_mode_selector.dart';
 import 'widgets/web_toolbar.dart';
@@ -40,15 +41,17 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
-  late final AnimationController _roll = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: _rollMs),
-    value: 1,
-  )
-    ..addListener(_onRollTick)
-    ..addStatusListener(_onRollStatus);
+  late final AnimationController _roll =
+      AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: _rollMs),
+          value: 1,
+        )
+        ..addListener(_onRollTick)
+        ..addStatusListener(_onRollStatus);
 
   late DieType _type = widget.settings.dieType;
+  int _count = 1;
   RollMode _mode = RollMode.normal;
   late List<DieRoll> _dice = _cleanTable();
   bool _hasResult = false;
@@ -66,7 +69,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   /// One die per roll in the current mode, each showing its maximum.
   List<DieRoll> _cleanTable() {
     final geometry = DieGeometry.of(_type);
-    final count = _mode == RollMode.normal ? 1 : 2;
+    final count = _mode == RollMode.normal ? _count : 2;
     return [for (var i = 0; i < count; i++) DieRoll.resting(geometry, _type.sides)];
   }
 
@@ -80,6 +83,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     widget.settings.dieType = type;
     setState(() {
       _type = type;
+      _resetTable();
+    });
+  }
+
+  void _setCount(int count) {
+    if (_rolling || count == _count) return;
+    setState(() {
+      _count = count;
+      _mode = RollMode.normal;
       _resetTable();
     });
   }
@@ -119,12 +131,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   void _onRollStatus(AnimationStatus status) {
-    if (status == AnimationStatus.completed && _hasResult) widget.feedback.settleHaptic(_crit);
+    if (status == AnimationStatus.completed && _hasResult) {
+      widget.feedback.settleHaptic(_crit);
+      setState(() {});
+    }
   }
 
   /// Crit of the counted die (d20 only). Counted dice that tie share a value.
   Crit _critOf(List<DieRoll> dice) {
-    if (_type != DieType.d20) return Crit.none;
+    if (_count > 1 || _type != DieType.d20) return Crit.none;
     final value = dice[countedDice(dice, _mode).first].value;
     return switch (value) {
       20 => Crit.success,
@@ -142,8 +157,31 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   /// Screen centers and radius for the dice currently shown.
   ({List<Offset> centers, double radius}) _layout(Size size) {
-    final center = Offset(size.width / 2, size.height * 0.46);
-    final single = (size.width * 0.34).clamp(0.0, size.height * 0.26);
+    final safe = MediaQuery.paddingOf(context);
+    final top = safe.top + 72;
+    final available = math.max(1.0, size.height - top - safe.bottom - 154);
+    final center = Offset(size.width / 2, top + available / 2);
+    if (_count > 1) {
+      // Choose the grid that leaves the largest readable faces. Center the last row.
+      var columns = 1;
+      var cell = 0.0;
+      for (var n = 1; n <= _count; n++) {
+        final candidate = math.min(size.width / n, available / (_count / n).ceil());
+        if (candidate > cell) {
+          cell = candidate;
+          columns = n;
+        }
+      }
+      final rows = (_count / columns).ceil();
+      final centers = <Offset>[];
+      for (var i = 0; i < _count; i++) {
+        final row = i ~/ columns;
+        final width = math.min(columns, _count - row * columns);
+        centers.add(center + Offset((i % columns - (width - 1) / 2) * cell, (row - (rows - 1) / 2) * cell));
+      }
+      return (centers: centers, radius: cell * 0.41);
+    }
+    final single = (size.width * 0.34).clamp(0.0, available * 0.44);
     if (_dice.length == 1) {
       return (centers: [center], radius: single);
     }
@@ -157,7 +195,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final dx = size.width * 0.24;
     return (
       centers: [center - Offset(dx, 0), center + Offset(dx, 0)],
-      radius: (size.width * 0.2).clamp(0, size.height * 0.16),
+      radius: (size.width * 0.2).clamp(0, available * 0.4),
     );
   }
 
@@ -173,6 +211,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       body: Stack(
         children: [
           const Positioned.fill(child: FeltBackground()),
@@ -186,10 +225,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   child: AnimatedBuilder(
                     // Settings too: picking a skin repaints the dice behind the open sheet.
                     animation: Listenable.merge([_roll, widget.settings]),
-                    builder: (context, _) => CustomPaint(
-                      size: size,
-                      painter: _DiceScenePainter(_visuals(size)),
-                    ),
+                    builder: (context, _) =>
+                        CustomPaint(size: size, painter: _DiceScenePainter(_visuals(size))),
                   ),
                 );
               },
@@ -203,7 +240,27 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 child: ConstrainedBox(
                   // Phone-width on desktop browsers instead of stretching edge to edge.
                   constraints: const BoxConstraints(maxWidth: 440),
-                  child: RollModeSelector(mode: _mode, onChanged: _setMode),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_count > 1)
+                        SizedBox(
+                          height: 56,
+                          child: _hasResult && !_rolling
+                              ? _Total(values: _dice.map((d) => d.value).toList())
+                              : Center(
+                                  child: Text(
+                                    _rolling ? 'Rolling…' : 'Tap a die to roll',
+                                    style: const TextStyle(color: Colors.white70),
+                                  ),
+                                ),
+                        )
+                      else
+                        RollModeSelector(mode: _mode, onChanged: _setMode),
+                      const SizedBox(height: 10),
+                      DiceCount(count: _count, type: _type, onChanged: _rolling ? null : _setCount),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -267,6 +324,34 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       1 => _red,
       _ => null,
     };
+  }
+}
+
+class _Total extends StatelessWidget {
+  const _Total({required this.values});
+  final List<int> values;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = values.reduce((a, b) => a + b);
+    return Semantics(
+      liveRegion: true,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Text(values.join(' + '), style: const TextStyle(fontSize: 17, color: Colors.white)),
+            ),
+          ),
+          Text(
+            ' = $total',
+            style: const TextStyle(fontSize: 28, color: _gold, fontWeight: FontWeight.bold),
+          ),
+        ],
+      ),
+    );
   }
 }
 

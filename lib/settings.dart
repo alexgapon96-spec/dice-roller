@@ -29,10 +29,7 @@ class AppSettings extends ChangeNotifier {
   bool get soundOn => _soundOn;
   bool get vibrationOn => _vibrationOn;
 
-  static bool get skinsEnabled => kIsWeb;
-
-  /// Skins are a web-only feature for now; other builds always use Granite.
-  DieSkin get skin => skinsEnabled ? DieSkin.byId(_skinId) : DieSkin.granite;
+  DieSkin get skin => DieSkin.byId(_skinId);
 
   set skin(DieSkin value) {
     _skinId = value.id;

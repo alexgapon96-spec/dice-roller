@@ -17,6 +17,12 @@ android {
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "app.dndice.dice_roller"
+        if (providers.gradleProperty("dicePreview").orNull == "true") {
+            applicationIdSuffix = ".preview"
+            manifestPlaceholders["diceLabel"] = "Dice Roller Test"
+        } else {
+            manifestPlaceholders["diceLabel"] = "Dice Roller"
+        }
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
