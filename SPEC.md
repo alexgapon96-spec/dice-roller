@@ -132,8 +132,8 @@ Replaces the gear + bottom sheet **on the web**.
 
 ## 14. Multiple dice on mobile and web
 - Start with one die. Use − and + or tap the notation (for example 5d6) to enter 1–20 dice of the selected type. Keep the quantity when changing types.
-- For two or more dice, replace the mode selector with the sum. Show all faces and the total only after settling. A new count clears the result and resets the mode to Normal.
-- Advantage and Disadvantage remain single-check modes. They compare two dice and never sum them. A group of d20s has individual glows but no collective critical sound.
+- Keep the mode selector visible. Changing quantity clears the result but retains the mode.
+- Normal rolls N dice. Advantage and Disadvantage roll N separate pairs, keeping the higher or lower face per pair. Ties stay bright but contribute once. For N > 1 show the N kept values and their sum. Multiple d20s have individual glows but no collective critical sound.
 
 ## 15. Out of scope
 d100, roll history, modifiers (+5), shake to roll, themes, custom number of faces.

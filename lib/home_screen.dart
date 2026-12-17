@@ -69,7 +69,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   /// One die per roll in the current mode, each showing its maximum.
   List<DieRoll> _cleanTable() {
     final geometry = DieGeometry.of(_type);
-    final count = _mode == RollMode.normal ? _count : 2;
+    final count = _count * _mode.groupSize;
     return [for (var i = 0; i < count; i++) DieRoll.resting(geometry, _type.sides)];
   }
 
@@ -91,7 +91,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if (_rolling || count == _count) return;
     setState(() {
       _count = count;
-      _mode = RollMode.normal;
       _resetTable();
     });
   }
@@ -159,14 +158,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   ({List<Offset> centers, double radius}) _layout(Size size) {
     final safe = MediaQuery.paddingOf(context);
     final top = safe.top + 72;
-    final available = math.max(1.0, size.height - top - safe.bottom - 154);
+    final available = math.max(1.0, size.height - top - safe.bottom - (_count > 1 ? 204 : 154));
     final center = Offset(size.width / 2, top + available / 2);
     if (_count > 1) {
       // Choose the grid that leaves the largest readable faces. Center the last row.
+      final paired = _mode.groupSize == 2;
+      final aspect = paired ? 2.15 : 1.0;
       var columns = 1;
       var cell = 0.0;
       for (var n = 1; n <= _count; n++) {
-        final candidate = math.min(size.width / n, available / (_count / n).ceil());
+        final candidate = math.min(size.width / (n * aspect), available / (_count / n).ceil());
         if (candidate > cell) {
           cell = candidate;
           columns = n;
@@ -177,7 +178,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       for (var i = 0; i < _count; i++) {
         final row = i ~/ columns;
         final width = math.min(columns, _count - row * columns);
-        centers.add(center + Offset((i % columns - (width - 1) / 2) * cell, (row - (rows - 1) / 2) * cell));
+        final anchor =
+            center + Offset((i % columns - (width - 1) / 2) * cell * aspect, (row - (rows - 1) / 2) * cell);
+        if (paired) {
+          final dx = Offset(cell * 0.445, 0);
+          centers.addAll([anchor - dx, anchor + dx]);
+        } else {
+          centers.add(anchor);
+        }
       }
       return (centers: centers, radius: cell * 0.41);
     }
@@ -226,7 +234,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                     // Settings too: picking a skin repaints the dice behind the open sheet.
                     animation: Listenable.merge([_roll, widget.settings]),
                     builder: (context, _) =>
-                        CustomPaint(size: size, painter: _DiceScenePainter(_visuals(size))),
+                        CustomPaint(size: size, painter: DiceScenePainter(_visuals(size))),
                   ),
                 );
               },
@@ -247,16 +255,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                         SizedBox(
                           height: 56,
                           child: _hasResult && !_rolling
-                              ? _Total(values: _dice.map((d) => d.value).toList())
+                              ? _Total(
+                                  values: winnerIndices(_dice, _mode).map((i) => _dice[i].value).toList(),
+                                )
                               : Center(
                                   child: Text(
                                     _rolling ? 'Rolling…' : 'Tap a die to roll',
                                     style: const TextStyle(color: Colors.white70),
                                   ),
                                 ),
-                        )
-                      else
-                        RollModeSelector(mode: _mode, onChanged: _setMode),
+                        ),
+                      RollModeSelector(mode: _mode, onChanged: _setMode),
                       const SizedBox(height: 10),
                       DiceCount(count: _count, type: _type, onChanged: _rolling ? null : _setCount),
                     ],
@@ -355,8 +364,8 @@ class _Total extends StatelessWidget {
   }
 }
 
-class _DiceScenePainter extends CustomPainter {
-  _DiceScenePainter(this.dice);
+class DiceScenePainter extends CustomPainter {
+  DiceScenePainter(this.dice);
 
   final List<DieVisual> dice;
 
@@ -374,5 +383,5 @@ class _DiceScenePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DiceScenePainter oldDelegate) => true;
+  bool shouldRepaint(DiceScenePainter oldDelegate) => true;
 }

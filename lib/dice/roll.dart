@@ -22,15 +22,8 @@ class DieRoll {
   DieRoll._(this.geometry, this.value, this._rest, this._axis, this._turn, this._spin, this._from);
 
   /// A die lying still with [value] up, as shown before the first roll.
-  factory DieRoll.resting(DieGeometry geometry, int value) => DieRoll._(
-        geometry,
-        value,
-        geometry.restRotation(value),
-        Vector3(1, 0, 0),
-        0,
-        0,
-        Offset.zero,
-      );
+  factory DieRoll.resting(DieGeometry geometry, int value) =>
+      DieRoll._(geometry, value, geometry.restRotation(value), Vector3(1, 0, 0), 0, 0, Offset.zero);
 
   /// A fresh roll with a uniformly random result.
   factory DieRoll.random(DieGeometry geometry) {
@@ -101,15 +94,32 @@ class DieRoll {
   }
 }
 
-/// Indices of the dice whose value counts for [mode]. Ties count both.
-Set<int> countedDice(List<DieRoll> dice, RollMode mode) {
-  if (dice.length < 2 || mode == RollMode.normal) {
-    return {for (var i = 0; i < dice.length; i++) i};
+/// Physical dice per requested result.
+extension RollGroup on RollMode {
+  int get groupSize => this == RollMode.normal ? 1 : 2;
+}
+
+/// One winner per group. The first die represents a tie in the sum.
+Iterable<int> winnerIndices(List<DieRoll> dice, RollMode mode) sync* {
+  for (var i = 0; i < dice.length; i += mode.groupSize) {
+    if (mode == RollMode.normal || i + 1 >= dice.length) {
+      yield i;
+      continue;
+    }
+    final a = dice[i].value;
+    final b = dice[i + 1].value;
+    final second = mode == RollMode.advantage ? b > a : b < a;
+    yield second ? i + 1 : i;
   }
-  final values = dice.map((d) => d.value).toList();
-  final target = mode == RollMode.advantage ? values.reduce(math.max) : values.reduce(math.min);
-  return {
-    for (var i = 0; i < values.length; i++)
-      if (values[i] == target) i,
-  };
+}
+
+/// For display, both dice in a tied pair stay bright.
+Set<int> countedDice(List<DieRoll> dice, RollMode mode) {
+  final bright = winnerIndices(dice, mode).toSet();
+  if (mode != RollMode.normal) {
+    for (var i = 0; i + 1 < dice.length; i += 2) {
+      if (dice[i].value == dice[i + 1].value) bright.add(i + 1);
+    }
+  }
+  return bright;
 }
